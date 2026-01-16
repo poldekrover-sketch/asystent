@@ -1,65 +1,180 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useRef, useEffect, KeyboardEvent } from "react";
+
+interface Message {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+}
+
+export default function Page() {
+  const [rolePrompt, setRolePrompt] = useState<string>("Jesteś asystentem firmy X");
+  const [userMessage, setUserMessage] = useState<string>("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const sendMessage = async () => {
+    if (!userMessage.trim()) return;
+
+    const userMsg: Message = {
+      id: Date.now(),
+      role: "user",
+      content: userMessage,
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setUserMessage("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rolePrompt, userPrompt: userMsg.content }),
+      });
+
+      const data: { result?: string; error?: string } = await res.json();
+      const assistantContent = data.result ?? data.error ?? "Błąd w odpowiedzi";
+
+      const assistantMsg: Message = {
+        id: Date.now() + 1,
+        role: "assistant",
+        content: assistantContent,
+      };
+
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      const errorMsg: Message = {
+        id: Date.now() + 2,
+        role: "assistant",
+        content: "Błąd w odpowiedzi",
+      };
+      setMessages((prev) => [...prev, errorMsg]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "flex-start",
+        minHeight: "100vh",
+        padding: "20px",
+        backgroundColor: "#f0f2f5",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          gap: "20px",
+          width: "100%",
+          maxWidth: "900px",
+        }}
+      >
+        {/* LEWY PANEL – KOMENDY */}
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: "#fff",
+            padding: "20px",
+            borderRadius: "12px",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+            height: "fit-content",
+          }}
+        >
+          <h2 style={{ marginBottom: "10px" }}>Komendy / Prompt</h2>
+          <textarea
+            rows={10}
+            value={rolePrompt}
+            onChange={(e) => setRolePrompt(e.target.value)}
+            placeholder="Wpisz komendy, np. 'Jesteś asystentem firmy X'"
+            style={{
+              width: "100%",
+              padding: "10px",
+              borderRadius: "6px",
+              border: "1px solid #ccc",
+              resize: "vertical",
+            }}
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* PRAWY PANEL – CHAT */}
+        <div
+          style={{
+            flex: 2,
+            display: "flex",
+            flexDirection: "column",
+            backgroundColor: "#fff",
+            padding: "20px",
+            borderRadius: "12px",
+            boxShadow: "0 4px 12px rgba(0,0,0,0.1)",
+            maxHeight: "80vh",
+            overflowY: "auto",
+          }}
+        >
+          <h2 style={{ marginBottom: "10px" }}>Chat</h2>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {messages.map((msg) => (
+              <div
+                key={msg.id}
+                style={{
+                  alignSelf: msg.role === "user" ? "flex-end" : "flex-start",
+                  backgroundColor: msg.role === "user" ? "#0070f3" : "#e5e5ea",
+                  color: msg.role === "user" ? "#fff" : "#000",
+                  padding: "10px 15px",
+                  borderRadius: "20px",
+                  maxWidth: "70%",
+                  wordBreak: "break-word",
+                }}
+              >
+                {msg.content}
+              </div>
+            ))}
+            <div ref={messagesEndRef}></div>
+          </div>
+
+          {/* INPUT WIADOMOŚCI */}
+          <textarea
+            rows={3}
+            value={userMessage}
+            onChange={(e) => setUserMessage(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Wpisz wiadomość i naciśnij Enter (Shift+Enter = nowa linia)"
+            style={{
+              marginTop: "10px",
+              width: "100%",
+              padding: "10px",
+              borderRadius: "6px",
+              border: "1px solid #ccc",
+              resize: "vertical",
+            }}
+            disabled={loading}
+          />
         </div>
-      </main>
+      </div>
     </div>
   );
 }
